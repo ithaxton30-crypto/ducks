@@ -1,0 +1,64 @@
+---
+title: "Map"
+---
+
+```{r}
+#| message: false
+library(tidyverse)
+library(sf)
+library(rnaturalearth)
+```
+
+```{r}
+#| cache: true
+mallards <- read_csv("data/mallards.csv") |>
+  mutate(
+    timestamp = ymd_hms(timestamp),
+    month = month(timestamp, label = TRUE),
+    month_num = month(timestamp),
+    year = year(timestamp),
+    season = factor(
+      case_when(
+        month_num %in% 3:5 ~ "Spring",
+        month_num %in% 6:8 ~ "Summer",
+        month_num %in% 9:11 ~ "Autumn",
+        month_num %in% c(12, 1, 2) ~ "Winter"
+      ),
+      levels = c("Spring", "Summer", "Autumn", "Winter")
+    )
+  )
+saveRDS(mallards, "data/mallards.rds")
+```
+
+```{r}
+mallards |> count(duck_id, sort = TRUE)
+```
+
+```{r}
+mallards |>
+  summarize(
+    min_latitude = min(lat, na.rm = TRUE),
+    max_latitude = max(lat, na.rm = TRUE),
+    min_longitude = min(long, na.rm = TRUE),
+    max_longitude = max(long, na.rm = TRUE)
+  )
+```
+
+```{r}
+#| fig-width: 16
+#| fig-height: 10
+#| out-width: 100%
+fixes <- mallards |>
+  filter(between(lat, 47, 55), between(long, 8, 25)) |>
+  st_as_sf(coords = c("long", "lat"), crs = 4326)
+
+countries <- ne_countries(scale = "medium", returnclass = "sf")
+
+ggplot() +
+  geom_sf(data = countries, fill = "gray95", color = "gray55", linewidth = 0.2) +
+  geom_sf(data = fixes, aes(color = duck_id), size = 0.5, alpha = 0.7) +
+  coord_sf(xlim = c(8, 25), ylim = c(47, 55), expand = FALSE) +
+  labs(color = "Duck", x = "Longitude", y = "Latitude") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
